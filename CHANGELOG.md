@@ -4,7 +4,7 @@ All notable changes to TAMOSS are documented here.
 
 Release versions track the BBC TAMS API version they implement, followed by an `-ossN` counter for TAMOSS releases against that API version: `8.1.0-oss6` is the sixth TAMOSS release implementing TAMS 8.1. Schema revisions and supported upgrade paths for each release are declared in `operator/compatibility.yaml`.
 
-## Unreleased
+## 8.2.0-oss3-rc2
 
 ### Fixed
 
@@ -25,6 +25,8 @@ Release versions track the BBC TAMS API version they implement, followed by an `
   input formats before ingest. Re-ingesting earlier media can create new Flows
   and upload the media again. Flow metadata applies to the root and to
   independently stored essences.
+- Build with Python 3.14.10, Go 1.27.3, and Node.js 26.13.1, and update
+  FastAPI, Pydantic, the AWS SDK, Playwright, and the UI dependencies.
 
 ## 8.2.0-oss3-rc1
 
