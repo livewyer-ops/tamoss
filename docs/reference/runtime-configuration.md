@@ -222,6 +222,11 @@ In Kubernetes, the operator renders API and worker environment variables from
 the `Tamoss` CR and referenced Secrets. Prefer changing the environment overlay
 or referenced Secrets rather than editing Deployments directly.
 
+`.spec.api.env`, `.spec.worker.env`, `.spec.ui.env` and `.spec.console.env` add
+variables the operator does not manage. The operator ignores an entry whose name
+it already sets from typed fields, such as `TAMOSS_AUTH_REQUIRED` or the database
+credentials; change the typed field instead.
+
 For API runtime variable names, see `src/app/tamoss/settings.py`.
 
 `SERVICE_NAME` and `SERVICE_DESCRIPTION` are legacy startup defaults. Stored

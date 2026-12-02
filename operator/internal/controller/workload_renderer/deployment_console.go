@@ -42,6 +42,7 @@ func renderConsoleDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 		env = append(env, corev1.EnvVar{Name: "TAMOSS_CONSOLE_AUTH_MODE", Value: "unavailable"})
 	}
 	env = append(env, literalEnv(
+		env,
 		tamoss.Spec.Console.Env,
 		consoleNamespaceEnv,
 		consoleInstanceEnv,

@@ -1559,3 +1559,53 @@ func objectID(obj client.Object) string {
 		return "Unknown/" + obj.GetName()
 	}
 }
+
+func TestRenderWorkloadEnvCannotOverrideManagedVariables(t *testing.T) {
+	managedValues := func(tamoss *tamossv1alpha1.Tamoss) map[string]map[string]corev1.EnvVar {
+		containers := map[string]map[string]corev1.EnvVar{}
+		for _, object := range Render(tamoss) {
+			deployment, ok := object.(*appsv1.Deployment)
+			if !ok {
+				continue
+			}
+			for _, container := range deployment.Spec.Template.Spec.Containers {
+				seen := map[string]corev1.EnvVar{}
+				for _, env := range container.Env {
+					if _, duplicate := seen[env.Name]; duplicate {
+						t.Fatalf("%s/%s renders %s more than once; Kubernetes keeps the last value", deployment.Name, container.Name, env.Name)
+					}
+					seen[env.Name] = env
+				}
+				containers[deployment.Name+"/"+container.Name] = seen
+			}
+		}
+		return containers
+	}
+
+	tamoss := rendererFixture()
+	tamoss.Spec.Auth.ProvidedBy = tamossv1alpha1.AuthProvidedByExternal
+	tamoss.Spec.Auth.Required = true
+	managed := managedValues(tamoss)
+	overrides := map[string]string{"TAMOSS_AUTH_REQUIRED": "false"}
+	for _, env := range managed {
+		for name := range env {
+			overrides[name] = "user-override"
+		}
+	}
+	tamoss.Spec.API.Env = overrides
+	tamoss.Spec.Worker.Env = overrides
+	tamoss.Spec.UI.Env = overrides
+	tamoss.Spec.Console.Env = overrides
+
+	rendered := managedValues(tamoss)
+	for container, env := range managed {
+		for name, want := range env {
+			if got := rendered[container][name]; got.Value != want.Value || (got.ValueFrom == nil) != (want.ValueFrom == nil) {
+				t.Fatalf("%s: workload env overrode managed %s: got %#v, want %#v", container, name, got, want)
+			}
+		}
+	}
+	if got := rendered["example-api/api"]["TAMOSS_AUTH_REQUIRED"].Value; got != "true" {
+		t.Fatalf("API must keep TAMOSS_AUTH_REQUIRED=true without forward-auth, got %q", got)
+	}
+}

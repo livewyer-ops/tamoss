@@ -48,6 +48,7 @@ func renderUIDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 		env = append(env, corev1.EnvVar{Name: "TAMOSS_UI_AUTH_MODE", Value: "unavailable"})
 	}
 	env = append(env, literalEnv(
+		env,
 		tamoss.Spec.UI.Env,
 		consoleUpstreamEnv,
 		"TAMOSS_UI_AUTH_MODE",

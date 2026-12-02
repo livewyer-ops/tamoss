@@ -40,7 +40,7 @@ func renderAPIDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 			"TAMOSS_FORWARD_AUTH_GROUP_BINDINGS",
 		)
 	}
-	env = append(env, literalEnv(tamoss.Spec.API.Env, excludedEnv...)...)
+	env = append(env, literalEnv(env, tamoss.Spec.API.Env, excludedEnv...)...)
 	spec := withStorageBackendCredentialsVolume(tamoss.Spec.API.WorkloadCommonSpec, tamoss)
 	spec = withForwardAuthProofVolume(spec, tamoss, ForwardAuthAPIProofSecretKey)
 	return []client.Object{

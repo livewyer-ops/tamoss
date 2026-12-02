@@ -197,8 +197,15 @@ func secretKeyEnv(name, secretName, key string) corev1.EnvVar {
 	}
 }
 
-func literalEnv(env map[string]string, excluded ...string) []corev1.EnvVar {
-	excludedNames := make(map[string]struct{}, len(excluded))
+// literalEnv returns workload env entries, dropping any name the operator
+// already set in managed or lists in excluded. Kubernetes keeps the last of
+// duplicate names, so an appended user entry would otherwise override a
+// managed value such as TAMOSS_AUTH_REQUIRED.
+func literalEnv(managed []corev1.EnvVar, env map[string]string, excluded ...string) []corev1.EnvVar {
+	excludedNames := make(map[string]struct{}, len(managed)+len(excluded))
+	for _, item := range managed {
+		excludedNames[item.Name] = struct{}{}
+	}
 	for _, name := range excluded {
 		excludedNames[name] = struct{}{}
 	}

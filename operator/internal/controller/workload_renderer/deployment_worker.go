@@ -33,6 +33,7 @@ func renderWorkerDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 		corev1.EnvVar{Name: "TAMOSS_METRICS_PORT", Value: fmt.Sprintf("%d", apiMetricsPort)},
 	)
 	env = append(env, literalEnv(
+		env,
 		tamoss.Spec.Worker.Env,
 		"TAMOSS_METRICS_BIND_ADDRESS",
 		"TAMOSS_METRICS_PORT",
