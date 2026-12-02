@@ -144,6 +144,7 @@ const (
 	ReasonUpgradeReady                          = "UpgradeReady"
 	ReasonWaitingForSchema                      = "WaitingForSchema"
 	ReasonWaitingForCNPGSecret                  = "WaitingForCNPGSecret"
+	ReasonWorkloadEnvIgnored                    = "WorkloadEnvIgnored"
 )
 
 const (

@@ -2,6 +2,7 @@ package workload_renderer
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -1582,30 +1583,83 @@ func TestRenderWorkloadEnvCannotOverrideManagedVariables(t *testing.T) {
 		return containers
 	}
 
-	tamoss := rendererFixture()
-	tamoss.Spec.Auth.ProvidedBy = tamossv1alpha1.AuthProvidedByExternal
-	tamoss.Spec.Auth.Required = true
-	managed := managedValues(tamoss)
-	overrides := map[string]string{"TAMOSS_AUTH_REQUIRED": "false"}
-	for _, env := range managed {
-		for name := range env {
-			overrides[name] = "user-override"
-		}
-	}
-	tamoss.Spec.API.Env = overrides
-	tamoss.Spec.Worker.Env = overrides
-	tamoss.Spec.UI.Env = overrides
-	tamoss.Spec.Console.Env = overrides
+	external := rendererFixture()
+	external.Spec.Auth.ProvidedBy = tamossv1alpha1.AuthProvidedByExternal
+	external.Spec.Auth.Required = true
 
-	rendered := managedValues(tamoss)
-	for container, env := range managed {
-		for name, want := range env {
-			if got := rendered[container][name]; got.Value != want.Value || (got.ValueFrom == nil) != (want.ValueFrom == nil) {
-				t.Fatalf("%s: workload env overrode managed %s: got %#v, want %#v", container, name, got, want)
-			}
-		}
+	forwardAuth := rendererFixture()
+	forwardAuth.Spec.Ingress.Enabled = ptr.To(true)
+	forwardAuth.Spec.Ingress.ClassName = "traefik"
+	forwardAuth.Spec.Ingress.API.Host = "api.example.com"
+	forwardAuth.Spec.Ingress.UI.Web.Host = "app.example.com"
+	forwardAuth.Spec.Auth = tamossv1alpha1.AuthSpec{
+		ProvidedBy: tamossv1alpha1.AuthProvidedByAuthentikBlueprints,
+		Required:   true,
+		AuthentikBlueprints: &tamossv1alpha1.AuthentikBlueprintsSpec{
+			PlatformNamespace: "auth",
+			IssuerURL:         "https://auth.example.com",
+			InternalURL:       "http://authentik-server.auth.svc.cluster.local",
+		},
 	}
-	if got := rendered["example-api/api"]["TAMOSS_AUTH_REQUIRED"].Value; got != "true" {
-		t.Fatalf("API must keep TAMOSS_AUTH_REQUIRED=true without forward-auth, got %q", got)
+
+	for name, tamoss := range map[string]*tamossv1alpha1.Tamoss{"external": external, "forward-auth": forwardAuth} {
+		t.Run(name, func(t *testing.T) {
+			tamoss.Spec.Worker.Enabled = ptr.To(true)
+			tamoss.Spec.Secrets.APIToken.Generate = true
+			managed := managedValues(tamoss)
+			if _, ok := managed["example-worker/worker"]; !ok {
+				t.Fatalf("expected a worker Deployment")
+			}
+			overrides := map[string]string{
+				"TAMOSS_AUTH_REQUIRED": "false",
+				"TAMOSS_API_TOKEN":     "user-override",
+				"POSTGRES_HOST":        "user-override",
+			}
+			for _, env := range managed {
+				for name := range env {
+					overrides[name] = "user-override"
+				}
+			}
+			tamoss.Spec.API.Env = overrides
+			tamoss.Spec.Worker.Env = overrides
+			tamoss.Spec.UI.Env = overrides
+			tamoss.Spec.Console.Env = overrides
+
+			rendered := managedValues(tamoss)
+			for container, env := range managed {
+				for name, want := range env {
+					got := rendered[container][name]
+					// An empty operator value is a default the workload env may set,
+					// and TAMOSS_WORKER_ID deliberately yields to spec.worker.env.
+					if (want.Value == "" && want.ValueFrom == nil) || (container == "example-worker/worker" && name == "TAMOSS_WORKER_ID") {
+						if got.Value != "user-override" || got.ValueFrom != nil {
+							t.Fatalf("%s: workload env did not set %s: got %#v", container, name, got)
+						}
+						continue
+					}
+					if got.Value != want.Value || (got.ValueFrom == nil) != (want.ValueFrom == nil) {
+						t.Fatalf("%s: workload env overrode managed %s: got %#v, want %#v", container, name, got, want)
+					}
+				}
+			}
+			for _, envFromName := range []string{"example-api/api/TAMOSS_API_TOKEN", "example-api/api/POSTGRES_HOST", "example-worker/worker/POSTGRES_HOST"} {
+				container, name := path.Split(envFromName)
+				if _, ok := rendered[strings.TrimSuffix(container, "/")][name]; ok {
+					t.Fatalf("%s: workload env set %s, which the operator delivers through envFrom", container, name)
+				}
+			}
+			if got := rendered["example-api/api"]["TAMOSS_AUTH_REQUIRED"].Value; got != "true" {
+				t.Fatalf("API must keep TAMOSS_AUTH_REQUIRED=true, got %q", got)
+			}
+			ignored := strings.Join(IgnoredWorkloadEnv(tamoss, Render(tamoss)), ",")
+			for _, want := range []string{"api/TAMOSS_AUTH_REQUIRED", "api/TAMOSS_API_TOKEN", "worker/POSTGRES_HOST"} {
+				if !strings.Contains(ignored, want) {
+					t.Fatalf("IgnoredWorkloadEnv missing %s in %s", want, ignored)
+				}
+			}
+			if strings.Contains(ignored, "worker/TAMOSS_WORKER_ID") {
+				t.Fatalf("IgnoredWorkloadEnv reported the overridable TAMOSS_WORKER_ID: %s", ignored)
+			}
+		})
 	}
 }

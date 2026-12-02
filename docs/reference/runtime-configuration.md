@@ -224,8 +224,17 @@ or referenced Secrets rather than editing Deployments directly.
 
 `.spec.api.env`, `.spec.worker.env`, `.spec.ui.env` and `.spec.console.env` add
 variables the operator does not manage. The operator ignores an entry whose name
-it already sets from typed fields, such as `TAMOSS_AUTH_REQUIRED` or the database
-credentials; change the typed field instead.
+it already sets, either from typed fields, such as `TAMOSS_AUTH_REQUIRED` or the
+database credentials, or through the Secrets it renders, such as `POSTGRES_HOST`
+or a generated `TAMOSS_API_TOKEN`; change the typed field instead. Each
+reconcile that ignores an entry records a `WorkloadEnvIgnored` Warning event on
+the `Tamoss` resource that names it.
+
+Two kinds of managed name remain settable. A variable the operator renders with
+an empty value, such as `TAMOSS_OAUTH2_AUDIENCE` when no typed field sets it,
+takes the workload env value. `.spec.worker.env` may also set
+`TAMOSS_WORKER_ID`, which otherwise defaults to the Pod name; every worker
+replica then shares that ID.
 
 For API runtime variable names, see `src/app/tamoss/settings.py`.
 

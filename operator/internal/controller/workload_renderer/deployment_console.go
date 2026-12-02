@@ -41,7 +41,7 @@ func renderConsoleDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 	} else {
 		env = append(env, corev1.EnvVar{Name: "TAMOSS_CONSOLE_AUTH_MODE", Value: "unavailable"})
 	}
-	env = append(env, literalEnv(
+	env = withWorkloadEnv(
 		env,
 		tamoss.Spec.Console.Env,
 		consoleNamespaceEnv,
@@ -50,7 +50,7 @@ func renderConsoleDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 		"TAMOSS_CONSOLE_AUTH_MODE",
 		"TAMOSS_CONSOLE_FORWARD_AUTH_SECRET_FILE",
 		"TAMOSS_CONSOLE_GROUP_ROLE_BINDINGS",
-	)...)
+	)
 	spec := withForwardAuthProofVolume(tamoss.Spec.Console.WorkloadCommonSpec, tamoss, ForwardAuthConsoleProofSecretKey)
 	deployment := deploymentFor(
 		tamoss,
