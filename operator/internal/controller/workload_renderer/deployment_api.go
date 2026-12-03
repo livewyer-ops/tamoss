@@ -30,7 +30,12 @@ func renderAPIDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 	if !tamoss.Spec.Secrets.APIToken.Generate {
 		env = append(env, corev1.EnvVar{Name: "TAMOSS_API_TOKEN", Value: tamoss.Spec.Secrets.APIToken.Token})
 	}
-	excludedEnv := []string{"TAMOSS_METRICS_BIND_ADDRESS", "TAMOSS_METRICS_PORT"}
+	excludedEnv := append(
+		[]string{"TAMOSS_METRICS_BIND_ADDRESS", "TAMOSS_METRICS_PORT"},
+		operatorSecretEnv(tamoss, tamoss.Spec.Secrets.APIToken.Generate, oauth2CredentialsSecretName(tamoss) != "")...,
+	)
+	// spec.secrets.apiToken.token is the typed field, even when it is empty.
+	excludedEnv = append(excludedEnv, "TAMOSS_API_TOKEN")
 	if forwardAuthEnabled(tamoss) {
 		excludedEnv = append(excludedEnv,
 			"TAMOSS_AUTH_REQUIRED",
@@ -40,7 +45,7 @@ func renderAPIDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 			"TAMOSS_FORWARD_AUTH_GROUP_BINDINGS",
 		)
 	}
-	env = append(env, literalEnv(tamoss.Spec.API.Env, excludedEnv...)...)
+	env = withWorkloadEnv(env, tamoss.Spec.API.Env, excludedEnv...)
 	spec := withStorageBackendCredentialsVolume(tamoss.Spec.API.WorkloadCommonSpec, tamoss)
 	spec = withForwardAuthProofVolume(spec, tamoss, ForwardAuthAPIProofSecretKey)
 	return []client.Object{

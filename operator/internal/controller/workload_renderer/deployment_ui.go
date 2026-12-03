@@ -47,7 +47,8 @@ func renderUIDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 	} else {
 		env = append(env, corev1.EnvVar{Name: "TAMOSS_UI_AUTH_MODE", Value: "unavailable"})
 	}
-	env = append(env, literalEnv(
+	env = withWorkloadEnv(
+		env,
 		tamoss.Spec.UI.Env,
 		consoleUpstreamEnv,
 		"TAMOSS_UI_AUTH_MODE",
@@ -57,7 +58,7 @@ func renderUIDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 		"TAMOSS_API_TOKEN",
 		"TAMOSS_OAUTH2_CLIENT_ID",
 		"TAMOSS_OAUTH2_CLIENT_SECRET",
-	)...)
+	)
 	ports := tamoss.Spec.UI.Ports
 	if len(ports) == 0 {
 		ports = []corev1.ContainerPort{{Name: httpPortName, ContainerPort: 8080, Protocol: corev1.ProtocolTCP}}

@@ -15,6 +15,7 @@ func renderWorkerDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 		return nil
 	}
 	env := []corev1.EnvVar{}
+	// TAMOSS_WORKER_ID is the one managed name spec.worker.env may override.
 	if _, ok := tamoss.Spec.Worker.Env["TAMOSS_WORKER_ID"]; !ok {
 		env = append(env, corev1.EnvVar{
 			Name: "TAMOSS_WORKER_ID",
@@ -32,11 +33,11 @@ func renderWorkerDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 		corev1.EnvVar{Name: "TAMOSS_METRICS_BIND_ADDRESS", Value: "0.0.0.0"},
 		corev1.EnvVar{Name: "TAMOSS_METRICS_PORT", Value: fmt.Sprintf("%d", apiMetricsPort)},
 	)
-	env = append(env, literalEnv(
+	env = withWorkloadEnv(
+		env,
 		tamoss.Spec.Worker.Env,
-		"TAMOSS_METRICS_BIND_ADDRESS",
-		"TAMOSS_METRICS_PORT",
-	)...)
+		append([]string{"TAMOSS_METRICS_BIND_ADDRESS", "TAMOSS_METRICS_PORT"}, operatorSecretEnv(tamoss, false, false)...)...,
+	)
 	spec := withStorageBackendCredentialsVolume(tamoss.Spec.Worker.WorkloadCommonSpec, tamoss)
 	deployment := deploymentFor(
 		tamoss,

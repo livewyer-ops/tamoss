@@ -48,6 +48,13 @@ should follow the selected release. This includes
 by CRD defaulting also remain overrides until removed. An API image override
 must contain the migration revision required by the selected release.
 
+Review workload env overrides. The operator ignores `.spec.*.env` entries whose
+names it manages, so an entry that once overrode a managed value, such as
+`TAMOSS_TRUST_FORWARD_AUTH_HEADERS`, stops taking effect. After the upgrade,
+`kubectl get events -n <namespace> --field-selector reason=WorkloadEnvIgnored`
+lists any such entries; move each value to its typed field. See
+[runtime environment variables](../reference/runtime-configuration.md#runtime-environment-variables).
+
 ## Upgrade sequence
 
 1. Read the release prerequisites, verify restorable backups, and rehearse the

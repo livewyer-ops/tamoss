@@ -10,7 +10,10 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
 	tamossv1alpha1 "github.com/livewyer-ops/tamoss/operator/api/v1alpha1"
+	"github.com/livewyer-ops/tamoss/operator/internal/controller/auth/authentik"
 )
 
 const (
@@ -197,19 +200,90 @@ func secretKeyEnv(name, secretName, key string) corev1.EnvVar {
 	}
 }
 
-func literalEnv(env map[string]string, excluded ...string) []corev1.EnvVar {
-	excludedNames := make(map[string]struct{}, len(excluded))
-	for _, name := range excluded {
-		excludedNames[name] = struct{}{}
+// withWorkloadEnv appends workload env entries to the operator's env. It drops
+// any name the operator sets to a value or lists in reserved, because
+// Kubernetes keeps the last of duplicate names and an appended user entry
+// would otherwise override a managed value such as TAMOSS_AUTH_REQUIRED. An
+// operator entry with an empty value is a default with no typed field, so a
+// workload entry replaces it.
+func withWorkloadEnv(managed []corev1.EnvVar, env map[string]string, reserved ...string) []corev1.EnvVar {
+	reservedNames := make(map[string]struct{}, len(managed)+len(reserved))
+	for _, name := range reserved {
+		reservedNames[name] = struct{}{}
 	}
-	vars := make([]corev1.EnvVar, 0, len(env))
+	for _, item := range managed {
+		if item.Value != "" || item.ValueFrom != nil {
+			reservedNames[item.Name] = struct{}{}
+		}
+	}
+	vars := managed
 	for _, key := range sortedEnv(env) {
-		if _, excluded := excludedNames[key]; excluded {
+		if _, reserved := reservedNames[key]; reserved {
 			continue
 		}
-		vars = append(vars, corev1.EnvVar{Name: key, Value: env[key]})
+		replaced := false
+		for i := range vars {
+			if vars[i].Name == key {
+				vars[i].Value = env[key]
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			vars = append(vars, corev1.EnvVar{Name: key, Value: env[key]})
+		}
 	}
 	return vars
+}
+
+// operatorSecretEnv lists the variables the operator delivers through envFrom
+// Secrets it renders or generates. Env takes priority over envFrom, so these
+// names must be reserved too.
+func operatorSecretEnv(tamoss *tamossv1alpha1.Tamoss, includeAPIToken bool, includeOAuth2Creds bool) []string {
+	var names []string
+	for name, value := range renderSecrets(tamoss)[0].(*corev1.Secret).StringData {
+		if value != "" {
+			names = append(names, name)
+		}
+	}
+	if includeAPIToken {
+		names = append(names, "TAMOSS_API_TOKEN")
+	}
+	if includeOAuth2Creds {
+		names = append(names, authentik.ClientIDEnvKey, authentik.ClientSecretEnvKey)
+	}
+	return names
+}
+
+// IgnoredWorkloadEnv lists the spec.<component>.env entries that the rendered
+// Deployments do not carry with the requested value, as "component/NAME".
+func IgnoredWorkloadEnv(tamoss *tamossv1alpha1.Tamoss, objects []client.Object) []string {
+	requested := map[string]map[string]string{
+		tamoss.ResourceName("api"):     tamoss.Spec.API.Env,
+		tamoss.ResourceName("worker"):  tamoss.Spec.Worker.Env,
+		tamoss.ResourceName("ui"):      tamoss.Spec.UI.Env,
+		tamoss.ResourceName("console"): tamoss.Spec.Console.Env,
+	}
+	var ignored []string
+	for _, object := range objects {
+		deployment, ok := object.(*appsv1.Deployment)
+		if !ok || len(requested[deployment.Name]) == 0 {
+			continue
+		}
+		rendered := map[string]corev1.EnvVar{}
+		for _, container := range deployment.Spec.Template.Spec.Containers {
+			for _, item := range container.Env {
+				rendered[item.Name] = item
+			}
+		}
+		component := deployment.Spec.Template.Spec.Containers[0].Name
+		for _, name := range sortedEnv(requested[deployment.Name]) {
+			if got, ok := rendered[name]; !ok || got.ValueFrom != nil || got.Value != requested[deployment.Name][name] {
+				ignored = append(ignored, component+"/"+name)
+			}
+		}
+	}
+	return ignored
 }
 
 func envFromSecrets(tamoss *tamossv1alpha1.Tamoss, includeAPIToken bool, includeCNPGApp bool, includeRustFSCreds bool, oauth2CredsSecret string, extra []corev1.EnvFromSource) []corev1.EnvFromSource {

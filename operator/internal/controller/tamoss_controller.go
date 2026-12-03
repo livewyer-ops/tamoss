@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -419,6 +420,12 @@ func (r *TamossReconciler) applyTamossDesiredObjects(ctx context.Context, tamoss
 		return err
 	}
 	desiredObjects := workload_renderer.Render(tamoss)
+	if ignored := workload_renderer.IgnoredWorkloadEnv(tamoss, desiredObjects); len(ignored) > 0 {
+		r.recordWarning(tamoss, operatorstatus.ReasonWorkloadEnvIgnored, fmt.Sprintf(
+			"Ignoring workload env the operator manages: %s; set the typed field instead",
+			strings.Join(ignored, ", "),
+		))
+	}
 	if runtimeCredentialsSecret != nil {
 		desiredObjects = append([]client.Object{runtimeCredentialsSecret}, desiredObjects...)
 	}
