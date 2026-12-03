@@ -34,6 +34,8 @@ func renderAPIDeployment(tamoss *tamossv1alpha1.Tamoss) []client.Object {
 		[]string{"TAMOSS_METRICS_BIND_ADDRESS", "TAMOSS_METRICS_PORT"},
 		operatorSecretEnv(tamoss, tamoss.Spec.Secrets.APIToken.Generate, oauth2CredentialsSecretName(tamoss) != "")...,
 	)
+	// spec.secrets.apiToken.token is the typed field, even when it is empty.
+	excludedEnv = append(excludedEnv, "TAMOSS_API_TOKEN")
 	if forwardAuthEnabled(tamoss) {
 		excludedEnv = append(excludedEnv,
 			"TAMOSS_AUTH_REQUIRED",

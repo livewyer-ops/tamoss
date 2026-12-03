@@ -1663,3 +1663,23 @@ func TestRenderWorkloadEnvCannotOverrideManagedVariables(t *testing.T) {
 		})
 	}
 }
+
+func TestRenderWorkloadEnvCannotSetAnUnsetAPIToken(t *testing.T) {
+	tamoss := rendererFixture()
+	tamoss.Spec.Secrets.APIToken = tamossv1alpha1.APITokenSecretSpec{}
+	tamoss.Spec.API.Env = map[string]string{"TAMOSS_API_TOKEN": "user-override"}
+	for _, object := range Render(tamoss) {
+		deployment, ok := object.(*appsv1.Deployment)
+		if !ok || deployment.Name != tamoss.ResourceName("api") {
+			continue
+		}
+		for _, env := range deployment.Spec.Template.Spec.Containers[0].Env {
+			if env.Name == "TAMOSS_API_TOKEN" && env.Value != "" {
+				t.Fatalf("workload env set TAMOSS_API_TOKEN to %q; spec.secrets.apiToken owns it", env.Value)
+			}
+		}
+	}
+	if ignored := IgnoredWorkloadEnv(tamoss, Render(tamoss)); !slices.Contains(ignored, "api/TAMOSS_API_TOKEN") {
+		t.Fatalf("IgnoredWorkloadEnv must report api/TAMOSS_API_TOKEN, got %v", ignored)
+	}
+}
