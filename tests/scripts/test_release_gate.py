@@ -289,9 +289,13 @@ def test_ruff_hooks_use_the_ci_project_configuration() -> None:
     lock = tomllib.loads((REPO_ROOT / "src/uv.lock").read_text())
     version = next(p["version"] for p in lock["package"] if p["name"] == "ruff")
     assert config["repos"][0]["rev"] == f"v{version}"
+    # Hooks and tasks share the root ruff.toml through config discovery.
+    assert (REPO_ROOT / "ruff.toml").is_file()
+    pyproject = tomllib.loads((REPO_ROOT / "src/pyproject.toml").read_text())
+    assert "ruff" not in pyproject.get("tool", {})
     hooks = config["repos"][0]["hooks"]
     for hook in hooks:
-        assert hook["args"][-2:] == ["--config", "src/pyproject.toml"]
+        assert "--config" not in hook.get("args", [])
         assert re.match(hook["exclude"], "src/vendor/bbc-tams/example.py")
         assert re.match(
             hook["exclude"], "src/app/tamoss/contract/generated/contract_models.py"
