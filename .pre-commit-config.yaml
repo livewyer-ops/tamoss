@@ -6,11 +6,10 @@ repos:
     hooks:
       # Linter
       - id: ruff
-        args: [--fix, --config, src/pyproject.toml]
+        args: [--fix]
         exclude: ^src/(vendor/|app/tamoss/contract/generated/)
       # Formatter
       - id: ruff-format
-        args: [--config, src/pyproject.toml]
         exclude: ^src/(vendor/|app/tamoss/contract/generated/)
   # General file checks
   - repo: https://github.com/pre-commit/pre-commit-hooks
