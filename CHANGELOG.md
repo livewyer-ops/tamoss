@@ -4,6 +4,14 @@ All notable changes to TAMOSS are documented here.
 
 Release versions track the BBC TAMS API version they implement, followed by an `-ossN` counter for TAMOSS releases against that API version: `8.1.0-oss6` is the sixth TAMOSS release implementing TAMS 8.1. Schema revisions and supported upgrade paths for each release are declared in `operator/compatibility.yaml`.
 
+## 8.2.0-oss3-rc3
+
+### Fixed
+
+- Update `filelock` to 4.3.3 and `cross-spawn` to 7.1.2 to clear dependency
+  audit advisories. Both are build and development dependencies; neither ships
+  in the runtime images or the UI bundle.
+
 ## 8.2.0-oss3-rc2
 
 ### Fixed
