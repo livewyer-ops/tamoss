@@ -4,6 +4,18 @@ All notable changes to TAMOSS are documented here.
 
 Release versions track the BBC TAMS API version they implement, followed by an `-ossN` counter for TAMOSS releases against that API version: `8.1.0-oss6` is the sixth TAMOSS release implementing TAMS 8.1. Schema revisions and supported upgrade paths for each release are declared in `operator/compatibility.yaml`.
 
+## 8.2.0-oss3-rc4
+
+### Fixed
+
+- Allow the Authentik internal URL port in the multi-server UI NetworkPolicy.
+  When `issuerURL` was set on the Tamoss or by the operator's installation
+  defaults, the default UI egress allowed port 443 instead of port 80, which
+  the UI uses for forward-auth requests. On CNIs that enforce egress against
+  the Service port, such as the Amazon VPC CNI, every UI request failed after
+  sign-in. Existing instances receive the corrected policy on their first
+  reconcile after the upgrade.
+
 ## 8.2.0-oss3-rc3
 
 ### Fixed
