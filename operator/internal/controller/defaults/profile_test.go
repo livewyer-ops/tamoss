@@ -145,6 +145,44 @@ func TestApplyMultiServerAllowsUIToReachOptInConsole(t *testing.T) {
 	assertPortScopedTCPRule(t, rules[1], 8000, 8080, 80, 9000)
 }
 
+// The UI's nginx sends forward-auth subrequests to the Authentik internal URL
+// (port 80), even when the public issuerURL (port 443) is known before the
+// profile defaults run. CNIs that judge the Service port need 80 allowed.
+func TestApplyMultiServerUIEgressAllowsAuthentikInternalURLPort(t *testing.T) {
+	t.Parallel()
+	for name, preset := range map[string]func(*tamossv1alpha1.Tamoss){
+		"issuerURL on the CR": func(tamoss *tamossv1alpha1.Tamoss) {
+			tamoss.Spec.PublicEndpoint.BaseDomain = "media.example.com"
+			tamoss.Spec.Auth.AuthentikBlueprints = &tamossv1alpha1.AuthentikBlueprintsSpec{IssuerURL: "https://auth.example.com"}
+		},
+		"issuerURL from installation defaults": func(tamoss *tamossv1alpha1.Tamoss) {
+			if err := (&Installation{BaseDomain: "example.com"}).Apply(tamoss); err != nil {
+				t.Fatalf("installation defaults: %v", err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tamoss := &tamossv1alpha1.Tamoss{
+				ObjectMeta: metav1.ObjectMeta{Name: "media", Namespace: "tams"},
+				Spec:       tamossv1alpha1.TamossSpec{Profile: tamossv1alpha1.TamossProfileMultiServer},
+			}
+			preset(tamoss)
+
+			Apply(tamoss, DevelopmentImages)
+
+			if got := tamoss.Spec.Auth.AuthentikBlueprints.InternalURL; got != "http://authentik-server.auth.svc.cluster.local" {
+				t.Fatalf("expected the default Authentik internal URL, got %q", got)
+			}
+			rules := tamoss.Spec.NetworkPolicy.UI.Egress
+			if len(rules) != 2 {
+				t.Fatalf("expected port-scoped DNS and application UI egress, got %#v", rules)
+			}
+			assertPortScopedTCPRule(t, rules[1], 8000, 80, 9000)
+		})
+	}
+}
+
 func TestApplyMultiServerAllowsConsoleServiceAndTargetPorts(t *testing.T) {
 	t.Parallel()
 	tamoss := &tamossv1alpha1.Tamoss{
