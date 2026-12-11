@@ -4,56 +4,31 @@ All notable changes to TAMOSS are documented here.
 
 Release versions track the BBC TAMS API version they implement, followed by an `-ossN` counter for TAMOSS releases against that API version: `8.1.0-oss6` is the sixth TAMOSS release implementing TAMS 8.1. Schema revisions and supported upgrade paths for each release are declared in `operator/compatibility.yaml`.
 
-## 8.2.0-oss3-rc5 - 2026-12-11
+## 8.2.0-oss3 - 2026-12-11
 
 ### Fixed
 
-- Replace orjson with meteorjson 3.13.0 in the API and worker. Both use the
-  codec to read and write PostgreSQL JSONB records. This addresses the
+- Replace orjson with meteorjson 3.13.0 in the PostgreSQL JSONB codec shared by
+  the API and worker. This addresses the
   [orjson serialisation and parsing vulnerabilities reported by Trail of Bits](https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/).
 - Update the operator’s golang.org/x/net dependency to v0.64.0 for
   [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) and
   [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052).
-
-### Upgrade notes
-
-Upgrade from `8.2.0-oss2` using the [upgrade guide](docs/operations/upgrades.md).
-The database schema stays at `8.2.0-oss2`. Existing JSONB records require no
-conversion.
-
-## 8.2.0-oss3-rc4
-
-### Fixed
-
 - Allow the Authentik internal URL port in the multi-server UI NetworkPolicy.
-  When `issuerURL` was set on the Tamoss or by the operator's installation
-  defaults, the default UI egress allowed port 443 instead of port 80, which
-  the UI uses for forward-auth requests. On CNIs that enforce egress against
-  the Service port, such as the Amazon VPC CNI, every UI request failed after
-  sign-in. Existing instances receive the corrected policy on their first
-  reconcile after the upgrade.
-
-## 8.2.0-oss3-rc3
-
-### Fixed
-
-- Update `filelock` to 4.3.3 and `cross-spawn` to 7.1.2 to clear dependency
-  audit advisories. Both are build and development dependencies; neither ships
-  in the runtime images or the UI bundle.
-
-## 8.2.0-oss3-rc2
-
-### Fixed
-
+  This restores UI access after sign-in on clusters that enforce egress against
+  the Service port, including those using the Amazon VPC CNI.
+- Use SHA256 checksums for S3 bulk deletion, including on OCI Object Storage.
+  Send S3 upload checksums in headers so copies retain checksum protection on
+  stores without upload trailer support.
 - Update the UI image to NGINX 1.31.9 for CVE-2026-123633 and CVE-2026-123007.
   Both vulnerabilities require HTTP/2. The UI listener has HTTP/2 disabled by default.
-- Require an explicit environment operator overlay and validate its rendering
-  before platform changes, preventing accidental development installations.
-- Explain unsupported releases and legacy adoption in operator status, display
-  requested and completed releases, and stop CLI waits on observed release
-  selection errors.
-- Correct the legacy upgrade sequence and start maintenance before shared
+- Require an explicit environment operator overlay before applying platform
+  changes. Report requested and completed releases in operator status, explain
+  blocked upgrades, and stop CLI waits when release selection fails.
+- Correct the legacy upgrade sequence so maintenance starts before shared
   platform updates.
+- Update filelock and cross-spawn for build and development advisories. Update
+  Zod, Vitest, Black and virtualenv for dependency advisories.
 
 ### Changed
 
@@ -62,41 +37,30 @@ conversion.
   input formats before ingest. Re-ingesting earlier media can create new Flows
   and upload the media again. Flow metadata applies to the root and to
   independently stored essences.
-- Build with Python 3.14.10, Go 1.27.3, and Node.js 26.13.1, and update
-  FastAPI, Pydantic, the AWS SDK, Playwright, and the UI dependencies.
-
-## 8.2.0-oss3-rc1
-
-### Fixed
-
-- Use SHA256 request checksums for S3 bulk deletion, including OCI Object Storage.
-- Send explicit S3 upload checksums in headers so copies retain checksum protection on stores without upload trailer support.
-- Resolve dependency security advisories by updating Zod to 4.6.7, Vitest to
-  5.0.5, Black to 26.10.1 and virtualenv to 21.14.13.
-
-### Changed
-
-- Update Authentik to 2026.5.7 with chart 2026.5.6 and preserve existing OAuth grants.
-- Update the RustFS controller to 0.0.8 and prevent concurrent controller versions during upgrades, retaining the RustFS 1.0.0 runtime.
-- Update CloudNativePG to 1.30.1 with chart 0.29.1, retaining PostgreSQL 18.6.
+- Update Authentik to 2026.5.7 with chart 2026.5.6. Existing OAuth grants are
+  preserved.
+- Update the RustFS controller to 0.0.8 and prevent concurrent controller
+  versions during upgrades. The RustFS runtime stays at 1.0.0.
+- Update CloudNativePG to 1.30.1 with chart 0.29.1. PostgreSQL stays at 18.6.
+- Build with Python 3.14.10, Go 1.27.3 and Node.js 26.13.1. Update FastAPI,
+  Pydantic, the AWS SDK, Playwright and the UI dependencies.
 
 ### Upgrade notes
 
 Upgrade directly from `8.2.0-oss2` using the [upgrade guide](docs/operations/upgrades.md).
-The TAMOSS schema remains at `8.2.0-oss2`; no new TAMOSS database migration is required.
-Apply the platform, then the TAMOSS operator, then select `8.2.0-oss3-rc1` on each instance.
+The database schema stays at `8.2.0-oss2`.
 
-Verify restorable backups and allow a maintenance window for database, identity
-and storage restarts. Authentik advances one release series to 2026.5; update
-separate outposts to match. Its bundled PostgreSQL stays on major 17.
+Verify restorable backups and schedule a maintenance window for database,
+identity and storage restarts. Apply the platform, install the TAMOSS operator,
+then select `8.2.0-oss3` on each instance. Update separate Authentik outposts
+to match the 2026.5 series. Authentik’s bundled PostgreSQL stays on major 17.
 
-The RustFS controller applies native workload security defaults and removes
-legacy Tenant workload RBAC. Existing Tenants retain their PVCs and credentials.
-Custom images and digest references require the
-`operator.rustfs.com/runtime-default-image-ack` Tenant annotation set to the
-exact image reference before upgrading.
-Custom sidecars that use the Kubernetes API require a user-owned ServiceAccount
-and explicit token projection; see the
+Existing RustFS Tenants retain their PVCs and credentials. Before upgrading,
+set the `operator.rustfs.com/runtime-default-image-ack` Tenant annotation to the
+exact image reference for custom images and digest references. The controller
+applies native workload security defaults and removes legacy Tenant workload
+RBAC. Custom sidecars that use the Kubernetes API require a user-owned
+ServiceAccount and explicit token projection. See the
 [upstream controller upgrade notes](https://github.com/rustfs/operator/blob/0.0.8/docs/operator-user-guide.md#4-install-the-operator).
 Do not downgrade the updated CRDs or workload security state.
 
