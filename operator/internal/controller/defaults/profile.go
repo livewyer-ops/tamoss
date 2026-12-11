@@ -53,6 +53,11 @@ func Apply(tamoss *tamossv1alpha1.Tamoss, images releases.Images) {
 	}
 	defaultAuthentikGroupBindings(tamoss)
 	applyPublicEndpointDefaults(tamoss)
+	if tamoss.Spec.Profile == tamossv1alpha1.TamossProfileMultiServer {
+		// After the endpoint defaults, so the UI egress allows the Authentik
+		// internal URL that the UI's nginx sends forward-auth requests to.
+		defaultMultiServerNetworkPolicy(tamoss)
+	}
 	applyBaseComponentDefaults(tamoss)
 }
 
@@ -252,7 +257,6 @@ func applyMultiServer(tamoss *tamossv1alpha1.Tamoss) {
 	defaultAffinity(tamoss, &tamoss.Spec.Worker.WorkloadCommonSpec, "worker")
 	defaultAffinity(tamoss, &tamoss.Spec.UI.WorkloadCommonSpec, "ui")
 	defaultAffinity(tamoss, &tamoss.Spec.Console.WorkloadCommonSpec, "console")
-	defaultMultiServerNetworkPolicy(tamoss)
 
 	defaultCNPG(tamoss, 3, "100Gi", false, true)
 	defaultRustFSOperator(tamoss, 4, 4, "100Gi")
