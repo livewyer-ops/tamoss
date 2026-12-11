@@ -11,6 +11,9 @@ Release versions track the BBC TAMS API version they implement, followed by an `
 - Replace orjson with meteorjson 3.13.0 in the API and worker. Both use the
   codec to read and write PostgreSQL JSONB records. This addresses the
   [orjson serialisation and parsing vulnerabilities reported by Trail of Bits](https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/).
+- Update the operator’s golang.org/x/net dependency to v0.64.0 for
+  [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) and
+  [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052).
 
 ### Upgrade notes
 
