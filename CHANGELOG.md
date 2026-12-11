@@ -4,6 +4,20 @@ All notable changes to TAMOSS are documented here.
 
 Release versions track the BBC TAMS API version they implement, followed by an `-ossN` counter for TAMOSS releases against that API version: `8.1.0-oss6` is the sixth TAMOSS release implementing TAMS 8.1. Schema revisions and supported upgrade paths for each release are declared in `operator/compatibility.yaml`.
 
+## 8.2.0-oss3-rc5 - 2026-12-11
+
+### Fixed
+
+- Replace orjson with meteorjson 3.13.0 in the API and worker. Both use the
+  codec to read and write PostgreSQL JSONB records. This addresses the
+  [orjson serialisation and parsing vulnerabilities reported by Trail of Bits](https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/).
+
+### Upgrade notes
+
+Upgrade from `8.2.0-oss2` using the [upgrade guide](docs/operations/upgrades.md).
+The database schema stays at `8.2.0-oss2`. Existing JSONB records require no
+conversion.
+
 ## 8.2.0-oss3-rc4
 
 ### Fixed
